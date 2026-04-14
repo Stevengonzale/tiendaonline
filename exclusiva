@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tienda exclusiva</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+
+body{
+  margin:0;
+  font-family:'Inter';
+  background:#f1f3f6;
+}
+
+/* HEADER */
+header{
+  background:#131921;
+  color:white;
+  text-align:center;
+  padding:15px;
+}
+
+/* PRODUCTOS */
+.product-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:20px;
+  padding:20px;
+}
+
+.product-card{
+  background:white;
+  border-radius:10px;
+  padding:10px;
+  text-align:center;
+  box-shadow:0 3px 8px rgba(0,0,0,0.2);
+}
+
+.product-card img{
+  width:100%;
+  height:180px;
+  object-fit:cover;
+}
+
+.price{font-weight:bold;margin:10px;}
+
+button{
+  padding:10px;
+  border:none;
+  cursor:pointer;
+  border-radius:5px;
+}
+
+.logout-btn{  display:none;  background:#ff9900;
+  color:white;
+  border:none;
+  cursor:pointer;
+  border-radius:5px;
+  padding:10px 16px;
+  margin-top:10px;
+}
+
+.login-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.72);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:100;
+}
+
+.login-box{
+  background:white;
+  border-radius:18px;
+  padding:28px;
+  width:min(400px,94%);
+  box-shadow:0 20px 50px rgba(0,0,0,0.2);
+  text-align:center;
+}
+
+.login-box h2{
+  margin-top:0;
+  margin-bottom:16px;
+}
+
+.login-box input{
+  width:100%;
+  padding:12px 14px;
+  margin:8px 0;
+  border:1px solid #d1d5db;
+  border-radius:10px;
+}
+
+.login-box button{
+  width:100%;
+  background:#131921;
+  color:white;
+  margin-top:12px;
+}
+
+.login-error{
+  color:#cc0000;
+  margin-top:10px;
+  display:none;
+}
+
+.btn-buy{
+  background:#ff9900;
+  color:white;
+}
+
+/* CARRITO */
+.carrito{
+  background:white;
+  max-width:600px;
+  margin:20px auto;
+  padding:20px;
+  border-radius:10px;
+}
+
+.item{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:10px 0;
+}
+
+.controls button{
+  background:#ddd;
+  margin:0 3px;
+}
+
+.total{
+  font-weight:bold;
+  margin-top:10px;
+}
+
+.cupon-message{
+  margin-top:10px;
+  font-size:0.95rem;
+  color:#1d7a16;
+}
+
+.cupon-message.error{
+  color:#cc0000;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🛒 Tienda exclusiva</h1>
+<button id="logoutBtn" class="logout-btn" onclick="logout()">Cerrar sesión</button>
+</header>
+
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>Iniciar sesión</h2>
+    <input type="text" id="user" placeholder="Usuario" autocomplete="username">
+    <input type="password" id="password" placeholder="Contraseña" autocomplete="current-password">
+    <button onclick="iniciarSesion()">Entrar</button>
+    <div id="loginError" class="login-error">Usuario o contraseña incorrectos</div>
+    <p style="font-size:0.9rem;color:#555;margin-top:12px;text-align:center;">Usuario: admin · Contraseña: tienda123</p>
+  </div>
+</div>
+
+<div class="product-grid">
+
+<div class="product-card">
+<img src="https://i.pinimg.com/474x/02/09/05/020905ee9ec9026e51ec406bc231c95a.jpg">
+<h3>Gorra Exclusiva</h3>
+<div class="price">$500</div>
+<button class="btn-buy">comprar</button>
+</div>
+
+<div class="product-card">
+<img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR8nQ-KfXGd6KbjSb-vcJPA59vjOS2--Ot-dgCUH9gOoJhoj9yLg6WVLXBXeq0K67C5nHA&usqp=CAU">
+<h3>Gorra Premium</h3>
+<div class="price">$1000</div>
+<button class="btn-buy">comprar</button>
+</div>
+
+<div class="product-card">
+<img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6CQhvEaYYAUVpM2PxzeaDDsCG9oNrtHisPHLnfZoHfYEz0JTb4TO9v6hN3f8VKxqt2H8&usqp=CAU">
+<h3>Zapatos Originales</h3>
+<div class="price">$1500</div>
+<button class="btn-buy">comprar</button>
+</div>
+
+</div>
+
+<!-- 🛒 CARRITO -->
+<div class="carrito">
+<h2>Carrito</h2>
+<div id="lista"></div>
+
+<input type="text" id="cupon" placeholder="Cupón DESC">
+<button onclick="aplicarCupon()">Aplicar</button>
+<div id="cuponMessage" class="cupon-message"></div>
+<div class="total" id="total"></div>
+</div>
+
+<script>
+let carrito = [];
+let descuento = 0;
+let db;
+
+function iniciarDB(){
+  const request = window.indexedDB.open("TiendaProDB", 1);
+
+  request.onupgradeneeded = function(event){
+    const database = event.target.result;
+    if(!database.objectStoreNames.contains("users")){
+      database.createObjectStore("users", { keyPath: "usuario" });
+    }
+    if(!database.objectStoreNames.contains("carts")){
+      database.createObjectStore("carts", { keyPath: "usuario" });
+    }
+  };
+
+  request.onsuccess = function(event){
+    db = event.target.result;
+    crearUsuarioAdmin();
+    iniciarControlDeSesion();
+  };
+
+  request.onerror = function(){
+    console.error("No se pudo abrir la base de datos.");
+  };
+}
+
+function crearUsuarioAdmin(){
+  const transaction = db.transaction("users", "readwrite");
+  const store = transaction.objectStore("users");
+  const getRequest = store.get("admin");
+
+  getRequest.onsuccess = function(){
+    if(!getRequest.result){
+      store.add({ usuario: "admin", contrasena: "tienda123" });
+    }
+  };
+}
+
+function iniciarSesion(){
+  const user = document.getElementById("user").value.trim();
+  const pass = document.getElementById("password").value.trim();
+  const error = document.getElementById("loginError");
+
+  const transaction = db.transaction("users", "readonly");
+  const store = transaction.objectStore("users");
+  const request = store.get(user);
+
+  request.onsuccess = function(){
+    const record = request.result;
+    if(record && record.contrasena === pass){
+      localStorage.setItem("usuario", user);
+      document.getElementById("loginOverlay").style.display = "none";
+      document.getElementById("logoutBtn").style.display = "inline-block";
+      error.style.display = "none";
+      cargarCarrito();
+      render();
+    } else {
+      error.style.display = "block";
+    }
+  };
+
+  request.onerror = function(){
+    error.style.display = "block";
+  };
+}
+
+function logout(){
+  localStorage.removeItem("usuario");
+  location.reload();
+}
+
+function iniciarControlDeSesion(){
+  const usuario = localStorage.getItem("usuario");
+  const overlay = document.getElementById("loginOverlay");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  if(usuario){
+    overlay.style.display = "none";
+    logoutBtn.style.display = "inline-block";
+    cargarCarrito();
+  } else {
+    overlay.style.display = "flex";
+    logoutBtn.style.display = "none";
+  }
+}
+
+function cargarCarrito(){
+  const usuario = localStorage.getItem("usuario");
+  if(!usuario){
+    carrito = [];
+    render();
+    return;
+  }
+
+  const transaction = db.transaction("carts", "readonly");
+  const store = transaction.objectStore("carts");
+  const request = store.get(usuario);
+
+  request.onsuccess = function(){
+    carrito = request.result?.items || [];
+    render();
+  };
+
+  request.onerror = function(){
+    carrito = [];
+    render();
+  };
+}
+
+function guardarCarrito(){
+  const usuario = localStorage.getItem("usuario");
+  if(!usuario){
+    localStorage.setItem("carrito", JSON.stringify(carrito));
+    return;
+  }
+
+  const transaction = db.transaction("carts", "readwrite");
+  const store = transaction.objectStore("carts");
+  store.put({ usuario, items: carrito });
+}
+
+iniciarDB();
+
+// Obtener productos
+function getProductos(){
+  const cards = document.querySelectorAll(".product-card");
+  return Array.from(cards).map(c=>({
+    nombre:c.querySelector("h3").innerText,
+    precio:parseFloat(c.querySelector(".price").innerText.replace("$",""))
+  }));
+}
+
+// Agregar producto
+document.querySelectorAll(".btn-buy").forEach((btn,i)=>{
+  btn.addEventListener("click",()=>{
+    let productos = getProductos();
+    let prod = productos[i];
+
+    let item = carrito.find(p=>p.nombre===prod.nombre);
+
+    if(item) item.cantidad++;
+    else carrito.push({...prod,cantidad:1});
+
+    guardarCarrito();
+    render();
+  });
+});
+
+// Render carrito
+function render(){
+  const cont = document.getElementById("lista");
+  cont.innerHTML="";
+
+  carrito.forEach(p=>{
+    cont.innerHTML += `
+    <div class="item">
+      ${p.nombre} ($${p.precio})
+      <div class="controls">
+        <button onclick="cambiar('${p.nombre}',-1)">➖</button>
+        ${p.cantidad}
+        <button onclick="cambiar('${p.nombre}',1)">➕</button>
+        <button onclick="eliminar('${p.nombre}')">❌</button>
+      </div>
+    </div>`;
+  });
+
+  calcularTotal();
+}
+
+// Cambiar cantidad
+function cambiar(nombre,valor){
+  let item = carrito.find(p=>p.nombre===nombre);
+  item.cantidad += valor;
+
+  if(item.cantidad<=0){
+    carrito = carrito.filter(p=>p.nombre!==nombre);
+  }
+
+  guardarCarrito();
+  render();
+}
+
+// Eliminar
+function eliminar(nombre){
+  carrito = carrito.filter(p=>p.nombre!==nombre);
+  guardarCarrito();
+  render();
+}
+
+// Cupón
+function aplicarCupon(){
+  const cupon = document.getElementById("cupon").value.trim().toUpperCase();
+  const mensaje = document.getElementById("cuponMessage");
+
+  if(cupon === "DESC" || cupon === "DESCUENTO"){
+    descuento = 0.1;
+    mensaje.textContent = "Cupón aplicado: 10% de descuento.";
+    mensaje.classList.remove("error");
+  } else {
+    descuento = 0;
+    mensaje.textContent = cupon === "" ? "Introduce un cupón válido." : "Cupón inválido.";
+    mensaje.classList.add("error");
+  }
+
+  render();
+}
+
+// Total automático
+function calcularTotal(){
+  let subtotal = carrito.reduce((acc,p)=>acc+p.precio*p.cantidad,0);
+  let total = subtotal - (subtotal*descuento);
+
+  document.getElementById("total").innerHTML = `
+    Subtotal: $${subtotal}<br>
+    Descuento: $${subtotal*descuento}<br>
+    <strong>Total: $${total}</strong>
+  `;
+}
+
+// Inicializar
+render();
+</script>
+
+</body>
+</html>
